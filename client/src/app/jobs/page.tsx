@@ -3,7 +3,7 @@
 import Header from "@/components/Header";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { useJobs } from "@/hooks/api/useJobs";
+import { useJobs, useJobsSocket } from "@/hooks/api/useJobs";
 import { ApiError } from "@/types/api.types";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -24,6 +24,7 @@ type Job = {
 function Jobs() {
   const { getJobs } = useJobs();
   const router = useRouter();
+  const { latestJob } = useJobsSocket();
 
   const [loadingJobs, setLoadingJobs] = useState(false);
   const [page, setPage] = useState(1);
@@ -63,6 +64,29 @@ function Jobs() {
     },
     [getJobs, page, limit, search],
   );
+
+  // ===================== realtime update new job ===================
+  useEffect(() => {
+    if (!latestJob) return;
+
+    setJobsMap((prev) => {
+      const map = new Map(prev);
+      map.set(latestJob._id, latestJob);
+
+      // keep latest first (optional)
+      const sorted = Array.from(map.values())
+        .sort((a, b) => {
+          const da = a.postedAt ? new Date(a.postedAt).getTime() : 0;
+          const db = b.postedAt ? new Date(b.postedAt).getTime() : 0;
+          return db - da;
+        })
+        .slice(0, limit);
+
+      return new Map(sorted.map((j) => [j._id, j]));
+    });
+
+    setTotal((prev) => prev + 1);
+  }, [latestJob, limit]);
 
   useEffect(() => {
     fetchJobs(page);

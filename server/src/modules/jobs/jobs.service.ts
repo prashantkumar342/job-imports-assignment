@@ -22,7 +22,7 @@ export class JobsService {
   // ============= fetch jobs and push in queue =============
   async fetchAndQueue(feedUrl: string) {
     try {
-      const { data } = await axios.get<string>(feedUrl, { timeout: 20000 });
+      const { data } = await axios.get<string>(feedUrl, { timeout: 50000 });
 
       const json = (await parseStringPromise(data, {
         explicitArray: false,

@@ -1,6 +1,8 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 import axios from "@/lib/axios";
 import { apiRequest } from "@/lib/apiClient";
+import { Job } from "@/components/job/JobCard";
+import { getSocket } from "@/lib/socketManager";
 
 export const useJobs = () => {
   // ============= get jobs =============
@@ -19,4 +21,20 @@ export const useJobs = () => {
   }, []);
 
   return { getJobs, getJobById, fetchAndImportJobs };
+};
+
+export const useJobsSocket = () => {
+  const [latestJob, setLatestJob] = useState<Job | null>(null);
+
+  useEffect(() => {
+    const socket = getSocket("job");
+
+    socket.on("job:new", setLatestJob);
+
+    return () => {
+      socket.off("job:new");
+    };
+  }, []);
+
+  return { latestJob };
 };

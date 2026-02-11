@@ -4,6 +4,7 @@ import { ImportLog, ImportLogSchema } from './schemas/import-log.schema';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ImportLogsController } from './import-logs.controller';
 import { JwtModule } from '@nestjs/jwt';
+import { ImportLogsGateway } from './import-logs.gateway';
 
 @Module({
   imports: [
@@ -12,7 +13,7 @@ import { JwtModule } from '@nestjs/jwt';
     }),
     MongooseModule.forFeature([{ name: ImportLog.name, schema: ImportLogSchema }]),
   ],
-  providers: [ImportLogsService],
+  providers: [ImportLogsService, ImportLogsGateway],
   controllers: [ImportLogsController],
   exports: [ImportLogsService],
 })

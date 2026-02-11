@@ -5,6 +5,10 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { Job, JobSchema } from '../jobs/schemas/job.schema';
 import { ImportLog, ImportLogSchema } from '../import-logs/schemas/import-log.schema';
 import { QueueProcessor } from './queue.processor';
+import { ImportLogsGateway } from '../import-logs/import-logs.gateway';
+import { JobsGateway } from '../jobs/jobs.gateway';
+import { AnalyticsGateway } from '../analytic/analytic.gateway';
+import { AnalyticService } from '../analytic/analytic.service';
 
 @Module({
   imports: [
@@ -18,6 +22,13 @@ import { QueueProcessor } from './queue.processor';
     QueueModule,
   ],
   exports: [BullModule],
-  providers: [QueueService, QueueProcessor],
+  providers: [
+    QueueService,
+    QueueProcessor,
+    ImportLogsGateway,
+    JobsGateway,
+    AnalyticsGateway,
+    AnalyticService,
+  ],
 })
 export class QueueModule {}

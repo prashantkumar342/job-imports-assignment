@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
-import { useAnalytics } from "@/hooks/api/useAnalytics";
+import { useAnalytics, useAnalyticsSocket } from "@/hooks/api/useAnalytics";
 import { useProfile } from "@/hooks/api/useProfile";
 import { useAuthStore } from "@/store/auth.store";
 import { RefreshCcw } from "lucide-react";
@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 function Dashboard() {
+  const { latestAnalytic } = useAnalyticsSocket();
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -27,7 +28,6 @@ function Dashboard() {
     try {
       setLoadingAnalytics(true);
       const response = await getDashboardAnalytics();
-      console.log(response);
       if (response.success) {
         setAnalytics(response.data);
       }
@@ -58,6 +58,13 @@ function Dashboard() {
 
     fetchUser();
   }, [logout, getUser, setAuth]);
+  // ================= realtime update of Analytics data ==================
+  useEffect(() => {
+    if (!latestAnalytic) return;
+
+    setAnalytics(latestAnalytic);
+    toast.success("Analytics updated");
+  }, [latestAnalytic]);
 
   if (loading) {
     return (

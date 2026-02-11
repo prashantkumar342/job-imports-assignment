@@ -1,7 +1,8 @@
 import { apiRequest } from "@/lib/apiClient";
 import axios from "@/lib/axios";
+import { getSocket } from "@/lib/socketManager";
 
-import { useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 export const useAnalytics = () => {
   // ============= get-dashboard-analytics =============
@@ -10,4 +11,20 @@ export const useAnalytics = () => {
   }, []);
 
   return { getDashboardAnalytics };
+};
+
+export const useAnalyticsSocket = () => {
+  const [latestAnalytic, setLatestAnalytic] = useState(null);
+
+  useEffect(() => {
+    const socket = getSocket("analytics");
+
+    socket.on("analytics:new", setLatestAnalytic);
+
+    return () => {
+      socket.off("analytics:new");
+    };
+  }, []);
+
+  return { latestAnalytic };
 };

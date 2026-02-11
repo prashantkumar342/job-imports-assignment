@@ -8,10 +8,11 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useImportLogs } from "@/hooks/api/useImportLogs";
+import { useImportLogs, useImportLogsSocket } from "@/hooks/api/useImportLogs";
 import ImportLogFilters from "@/components/import-logs/ImportLogsFilter";
-import { ChevronLeft, ChevronRight, FileX } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileX, RefreshCcw } from "lucide-react";
 import { useJobs } from "@/hooks/api/useJobs";
+import { Spinner } from "@/components/ui/spinner";
 
 type ImportLog = {
   _id: string;
@@ -28,10 +29,13 @@ type ImportLog = {
 let isMounted = false;
 
 function ImportLogs() {
+  const { latestLog } = useImportLogsSocket();
+
   const { getImportLogs } = useImportLogs();
   const { fetchAndImportJobs } = useJobs();
 
   const [loadingLogs, setLoadingLogs] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [page, setPage] = useState(1);
   const limit = 10;
   const [search, setSearch] = useState("");
@@ -75,6 +79,25 @@ function ImportLogs() {
     [getImportLogs],
   );
 
+  // =================== listen for new log via socket ===================
+  useEffect(() => {
+    if (!latestLog) return;
+
+    setLogsMap((prev) => {
+      const map = new Map(prev);
+      map.set(latestLog._id, latestLog);
+
+      // keep latest first
+      const sorted = Array.from(map.values())
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, limit);
+
+      return new Map(sorted.map((l) => [l._id, l]));
+    });
+
+    setTotal((prev) => prev + 1);
+  }, [latestLog]);
+
   // Initial load
   useEffect(() => {
     fetchLogs(1);
@@ -102,9 +125,9 @@ function ImportLogs() {
 
   const handleFetchAndImportJobs = async () => {
     try {
-      setLoadingLogs(true);
-        const response = await fetchAndImportJobs();
-        console.log(response);
+      setImporting(true);
+      const response = await fetchAndImportJobs();
+      console.log(response);
       if (response.success) {
         toast.success("Jobs imported successfully");
       }
@@ -112,7 +135,7 @@ function ImportLogs() {
       const error = err as ApiError;
       toast.error(error.message);
     } finally {
-      setLoadingLogs(false);
+      setImporting(false);
     }
   };
 
@@ -131,8 +154,18 @@ function ImportLogs() {
           setToDate={setToDate}
           onApply={handleApply}
         />
-        <Button onClick={handleFetchAndImportJobs} disabled={loadingLogs}>
-          Fetch
+        <Button onClick={handleFetchAndImportJobs} disabled={importing} className="flex items-center gap-2">
+          {importing ? (
+            <>
+              <Spinner className="animate-spin" />
+              <span>Fetching...</span>
+            </>
+          ) : (
+            <>
+              <RefreshCcw size={18} />
+              <span>Fetch Jobs</span>
+            </>
+          )}
         </Button>
 
         {/* Table */}

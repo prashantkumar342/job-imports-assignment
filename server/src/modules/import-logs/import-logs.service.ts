@@ -5,12 +5,14 @@ import { ImportLog } from './schemas/import-log.schema';
 import { GetImportLogsDto } from './dto/logs.dto';
 import { ApiResponse } from 'src/common/utils/apiResponse';
 import { ImportLogEntity } from './types/logs.types';
+import { ImportLogsGateway } from './import-logs.gateway';
 
 @Injectable()
 export class ImportLogsService {
   constructor(
     @InjectModel(ImportLog.name)
     private logModel: Model<ImportLog>,
+    private gateway: ImportLogsGateway,
   ) {}
 
   // ============= get import logs =============

@@ -1,23 +1,28 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Job as JobSchema } from '../jobs/schemas/job.schema';
 import { ImportLog } from '../import-logs/schemas/import-log.schema';
-import { Logger } from '@nestjs/common';
 import { JobFeedItem } from '../jobs/types/job.types';
+import { ImportLogsGateway } from '../import-logs/import-logs.gateway';
+import { JobsGateway } from '../jobs/jobs.gateway';
+import { AnalyticService } from '../analytic/analytic.service';
 
 @Injectable()
 export class QueueService {
   private readonly logger = new Logger(QueueService.name);
 
   constructor(
+    private importLogsGateway: ImportLogsGateway,
+    private jobsGateway: JobsGateway,
+    private analyticsService: AnalyticService,
     @InjectModel(JobSchema.name) private jobModel: Model<JobSchema>,
     @InjectModel(ImportLog.name) private importLogModel: Model<ImportLog>,
   ) {}
 
-  async process(job: Job<any>): Promise<any> {
-    if (job.name !== 'import-jobs') return;
+  async process(job: Job<any>): Promise<boolean> {
+    if (job.name !== 'import-jobs') return true;
 
     const { jobs, source } = job.data as {
       jobs: JobFeedItem[];
@@ -54,7 +59,8 @@ export class QueueService {
           await this.jobModel.updateOne({ jobId }, payload);
           updatedJobs++;
         } else {
-          await this.jobModel.create(payload);
+          const newJob = await this.jobModel.create(payload);
+          this.jobsGateway.emitNewJob(newJob);
           newJobs++;
         }
       } catch (err: unknown) {
@@ -63,8 +69,8 @@ export class QueueService {
       }
     }
 
-    // create import log
-    await this.importLogModel.create({
+    // create import log + emit realtime event
+    const log = await this.importLogModel.create({
       fileName: source,
       totalFetched: jobs.length,
       totalImported: newJobs + updatedJobs,
@@ -73,6 +79,9 @@ export class QueueService {
       failedJobs,
       failedReasons,
     });
+
+    this.importLogsGateway.emitNewLog(log);
+    await this.analyticsService.emitLatestAnalytics();
 
     this.logger.log(`Import done | new:${newJobs} updated:${updatedJobs} failed:${failedJobs}`);
 

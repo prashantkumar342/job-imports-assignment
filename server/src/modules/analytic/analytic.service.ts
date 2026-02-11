@@ -5,6 +5,7 @@ import { Model } from 'mongoose';
 import { Job, JobDocument } from '../jobs/schemas/job.schema';
 import { ImportLog, ImportLogDocument } from '../import-logs/schemas/import-log.schema';
 import { ApiResponse } from 'src/common/utils/apiResponse';
+import { AnalyticsGateway } from './analytic.gateway';
 
 interface AggResult {
   total: number;
@@ -13,6 +14,7 @@ interface AggResult {
 @Injectable()
 export class AnalyticService {
   constructor(
+    private analyticsGateway: AnalyticsGateway,
     @InjectModel(Job.name) private jobModel: Model<JobDocument>,
     @InjectModel(ImportLog.name) private importLogModel: Model<ImportLogDocument>,
   ) {}
@@ -28,8 +30,23 @@ export class AnalyticService {
   }
 
   async getDashboardAnalytics() {
-    const { start, end } = this.getTodayRange();
+    const { totalJobs, totalImportLogs, totalImportsToday, totalNewJobsTodayAgg } =
+      await this.calculateDashboardAnalytics();
 
+    const totalNewJobsToday = (totalNewJobsTodayAgg as AggResult[])[0]?.total ?? 0;
+
+    return new ApiResponse('Analytics', {
+      totalJobs,
+      totalImportLogs,
+      today: {
+        totalImports: totalImportsToday,
+        newJobs: totalNewJobsToday,
+      },
+    });
+  }
+
+  async calculateDashboardAnalytics() {
+    const { start, end } = this.getTodayRange();
     const [totalJobs, totalImportLogs, totalImportsToday, totalNewJobsTodayAgg] = await Promise.all(
       [
         this.jobModel.countDocuments(),
@@ -55,10 +72,16 @@ export class AnalyticService {
         ]),
       ],
     );
+    return { totalJobs, totalImportLogs, totalImportsToday, totalNewJobsTodayAgg };
+  }
+
+  async emitLatestAnalytics() {
+    const { totalJobs, totalImportLogs, totalImportsToday, totalNewJobsTodayAgg } =
+      await this.calculateDashboardAnalytics();
 
     const totalNewJobsToday = (totalNewJobsTodayAgg as AggResult[])[0]?.total ?? 0;
 
-    return new ApiResponse('Analytics', {
+    this.analyticsGateway.emitNewAnalytics({
       totalJobs,
       totalImportLogs,
       today: {

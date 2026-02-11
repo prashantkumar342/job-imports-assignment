@@ -1,7 +1,9 @@
 import { apiRequest } from "@/lib/apiClient";
 import axios from "@/lib/axios";
+import { getSocket } from "@/lib/socketManager";
+import { ImportLog } from "@/types/logs.types";
 
-import { useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 export const useImportLogs = () => {
   // ============= get-dashboard-analytics =============
@@ -25,4 +27,20 @@ export const useImportLogs = () => {
   );
 
   return { getImportLogs };
+};
+
+export const useImportLogsSocket = () => {
+  const [latestLog, setLatestLog] = useState<ImportLog | null>(null);
+
+  useEffect(() => {
+    const socket = getSocket("import-logs");
+
+    socket.on("import-log:new", setLatestLog);
+
+    return () => {
+      socket.off("import-log:new");
+    };
+  }, []);
+
+  return { latestLog };
 };
